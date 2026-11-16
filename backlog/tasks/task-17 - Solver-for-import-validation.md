@@ -1,9 +1,11 @@
 ---
 id: TASK-17
 title: Solver for import validation
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-01T16:25:00Z'
+updated_date: '2026-11-16T03:47:00Z'
 labels:
   - import
 milestone: m-1
@@ -30,3 +32,11 @@ M1: import validation (import.md §4) needs to know whether a puzzle set has zer
 - [ ] #5 Multiple-solution classification is verified by exhaustive search, not a heuristic
 - [ ] #6 The solver lives in src/core/ with no imports from outside src/core/
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. test-writer: failing tests in src/core/solve.test.ts (Vitest globals, inlined puzzle strings per core-test convention) covering AC #1-#5; AC #6 stays enforced by the existing core-boundary-gaps scan.
+2. implementer: src/core/solve.ts — exhaustive backtracking with bitmask row/column/box candidate sets, stopping the search once a second solution is proven (multi-solution detection requires proving no second solution, so no heuristic early acceptance).
+3. Result: { kind: 'none' } | { kind: 'one', solution } | { kind: 'many' }; solution is a 9x9 grid of digits (rows of Digit), not a Puzzle.
+<!-- SECTION:PLAN:END -->
