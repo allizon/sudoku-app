@@ -4,7 +4,7 @@ title: Pasting a puzzle into the grid does nothing
 status: To Do
 assignee: []
 created_date: '2026-10-26T01:31:00Z'
-updated_date: '2026-11-16T03:36:00Z'
+updated_date: '2026-11-22T18:10:00Z'
 labels:
   - import
 dependencies: []
@@ -35,6 +35,10 @@ Since the latest pushes to main (task-5, fill mode: bf57df0..46f49f1), pasting a
 
 <!-- SECTION:NOTES:BEGIN -->
 Deferred by Alix on 2026-11-16: skipped for now, revisit later. Repro attempt on branch task-13/paste-does-nothing: NOT reproducible in Playwright WebKit against the dev server or a production build (vite preview) — paste loads Givens correctly, toasts work, multiline paste works. Chrome is not installed on this machine, so Chrome/Safari real-browser behavior is untested. Playwright dispatches synthetic paste events, which may mask a real-browser-only cause. Alix's default browser is Firefox (installed on their machine) — test there when revisiting.
+
+Reproduced by Alix on 2026-11-22 in a real browser: Firefox, on the live (production) site. Steps: clicked into the board, pressed Cmd+V with an 81-character puzzle string on the clipboard. Result, in Alix's words: "absolutely nothing happened". No Givens loaded and no toast appeared. Asked whether the board's pale-blue focus flash showed on click; the answer above doesn't separate that out, so confirm when revisiting. Lead, not yet verified: the paste handler is on a focusable non-editable div (src/ui/App.tsx:350, onPaste); check whether Firefox fires paste events on non-editable elements. Not yet implemented, per Alix.
+
+Confirmed by Alix 2026-11-22: no pale-blue focus flash on clicking the board either, so the board may not be taking focus at all in Firefox — check focus before the paste event itself.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -46,6 +50,14 @@ created: 2026-11-16T03:36:00Z
 ---
 
 Deferred by Alix — not reproducible in Playwright WebKit (dev + prod build). Hypothesis: real-browser-only paste behavior (e.g. Safari not firing paste on non-editable elements). Firefox is Alix's default browser and is installed — test there next time.
+
+---
+
+created: 2026-11-22T18:09:00Z
+
+---
+
+2026-11-22: Alix reproduced it in Firefox on the live site — "absolutely nothing happened" (no Givens, no toast). Details in the notes. Alix asked not to implement yet.
 
 ---
 <!-- COMMENTS:END -->
