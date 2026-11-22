@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import puzzleSeed from '../../fixtures/puzzles/puzzle-seed.txt?raw';
 import type { Store } from '../core/store';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 type KeyInit = { code?: string; shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; repeat?: boolean };
 
@@ -38,7 +39,7 @@ function paste(text: string) {
 
 /** The cell at a 0-based row and column. */
 function cellAt(grid: HTMLElement, row: number, column: number): HTMLElement {
-  const cell = within(grid).getAllByRole('row')[row]?.querySelectorAll<HTMLElement>('[role="gridcell"]')[column];
+  const cell = within(boardOf(grid)).getAllByRole('row')[row]?.querySelectorAll<HTMLElement>('[role="gridcell"]')[column];
   if (cell === undefined) throw new Error(`no cell at ${row}, ${column}`);
   return cell;
 }

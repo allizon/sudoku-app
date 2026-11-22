@@ -16,6 +16,7 @@ import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import puzzleSeed from '../../fixtures/puzzles/puzzle-seed.txt?raw';
 import type { Store } from '../core/store';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 type KeyInit = { code?: string; shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; repeat?: boolean };
 
@@ -36,7 +37,7 @@ function renderApp(store: Store = memoryStore()) {
 }
 
 function cellsByRow(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }
@@ -258,12 +259,12 @@ describe('Sticky mode: N cycles fill → center → corner → fill (AC #2)', ()
 describe('Entry mode line: always visible under the grid, naming the current Entry mode (AC #3)', () => {
   it('the Entry mode line is outside the grid', () => {
     const grid = renderApp();
-    expect(grid.contains(entryModeLine())).toBe(false);
+    expect(boardOf(grid).contains(entryModeLine())).toBe(false);
   });
 
   it('the Entry mode line comes after the grid on the page', () => {
     const grid = renderApp();
-    expect(grid.compareDocumentPosition(entryModeLine()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(boardOf(grid).compareDocumentPosition(entryModeLine()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('the Entry mode line is shown both before and after a Puzzle is pasted', () => {

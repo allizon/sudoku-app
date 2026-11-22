@@ -5,6 +5,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Store } from '../core/store';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 function memoryStore(): Store {
   const saved = new Map<string, unknown>();
@@ -99,7 +100,7 @@ describe('Toast placement: App measures the room beside the grid', () => {
     measureAs(1440, 804);
     const { grid } = renderApp();
     expect(stack()).toHaveAttribute('data-placement', 'beside');
-    expect(observed.map((o) => o.target)).toContain(grid);
+    expect(observed.map((o) => o.target)).toContain(boardOf(grid));
     measureAs(1440, 1000);
     act(() => {
       for (const { callback, observer } of observed) callback([], observer);

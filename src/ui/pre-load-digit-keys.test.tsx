@@ -10,6 +10,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 function renderApp() {
   render(<App />);
@@ -17,7 +18,7 @@ function renderApp() {
 }
 
 function cellsByRow(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }
@@ -69,7 +70,7 @@ function paste(text: string) {
 }
 
 function expectLoaded(grid: HTMLElement) {
-  expect(within(grid).getAllByRole('gridcell', { name: /, given / }).length).toBeGreaterThan(0);
+  expect(within(boardOf(grid)).getAllByRole('gridcell', { name: /, given / }).length).toBeGreaterThan(0);
 }
 
 afterEach(cleanup);

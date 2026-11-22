@@ -15,6 +15,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import type { Store } from '../core/store';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 type KeyInit = { code?: string; shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; repeat?: boolean };
 
@@ -27,7 +28,7 @@ function memoryStore(): Store {
 }
 
 function cellsByRow(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }

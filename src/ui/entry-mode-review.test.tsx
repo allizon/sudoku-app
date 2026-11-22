@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import type { Store } from '../core/store';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 function memoryStore(): Store {
   const saved = new Map<string, unknown>();
@@ -16,7 +17,7 @@ function renderApp() {
 }
 
 function cellAt(grid: HTMLElement, row: number, column: number): HTMLElement {
-  const cell = within(grid).getAllByRole('row')[row]?.querySelectorAll<HTMLElement>('[role="gridcell"]')[column];
+  const cell = within(boardOf(grid)).getAllByRole('row')[row]?.querySelectorAll<HTMLElement>('[role="gridcell"]')[column];
   if (cell === undefined) throw new Error(`no cell at ${row}, ${column}`);
   return cell;
 }

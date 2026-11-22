@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 const appCss = readFileSync(`${import.meta.dirname}/App.css`, 'utf8');
 
 function cells(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }

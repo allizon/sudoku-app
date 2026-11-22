@@ -9,6 +9,16 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import puzzle2 from '../../fixtures/puzzles/puzzle-2.txt?raw';
 import { App } from './App';
+import {
+  isDarkSchemeRule,
+  isLightSchemeRule,
+  parseColor,
+  parseCss,
+  propertyOf,
+  resolveVars,
+  schemeTokens,
+} from './test-support/app-css';
+import { boardOf } from './test-support/board';
 
 /**
  * App.css as written. Read from disk because Vitest empties imported CSS, even
@@ -50,7 +60,7 @@ function renderApp() {
 
 /** The 81 cells of the grid, left to right, top to bottom. */
 function cellsOf(grid: HTMLElement): HTMLElement[] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .flatMap((row) => within(row).getAllByRole('gridcell'));
 }
@@ -203,19 +213,19 @@ describe('Paste import: a rejected paste shows a parse error and leaves the grid
 
   it('a paste with a bad character leaves the empty grid exactly as it was', () => {
     const grid = renderApp();
-    const before = grid.innerHTML;
+    const before = boardOf(grid).innerHTML;
     focusGrid(grid);
     paste('Z' + SAMPLE_A_ZEROS.slice(1));
-    expect(grid.innerHTML).toBe(before);
+    expect(boardOf(grid).innerHTML).toBe(before);
     expect(gridText(grid)).toBe('.'.repeat(81));
   });
 
   it('a paste with the wrong number of cells leaves the empty grid exactly as it was', () => {
     const grid = renderApp();
-    const before = grid.innerHTML;
+    const before = boardOf(grid).innerHTML;
     focusGrid(grid);
     paste(SAMPLE_A_ZEROS.slice(0, 79));
-    expect(grid.innerHTML).toBe(before);
+    expect(boardOf(grid).innerHTML).toBe(before);
   });
 
   it('after a rejected paste, pasting a valid Puzzle onto the still-empty grid loads it', () => {
@@ -231,7 +241,7 @@ describe('Paste import: a rejected paste shows a parse error and leaves the grid
     const grid = renderAndPaste(SAMPLE_A_ZEROS.slice(0, 79));
     const [toast] = toastsOnScreen();
     expect(toast).toBeDefined();
-    expect(grid.contains(toast ?? null)).toBe(false);
+    expect(boardOf(grid).contains(toast ?? null)).toBe(false);
   });
 });
 
@@ -355,7 +365,7 @@ describe('Paste import: toasts share one live region', () => {
 
   it('the live region is outside the grid', () => {
     const grid = renderApp();
-    expect(grid.contains(toastRegion())).toBe(false);
+    expect(boardOf(grid).contains(toastRegion())).toBe(false);
   });
 });
 
@@ -393,7 +403,7 @@ describe('Paste import: the grid keeps focus, so a paste always lands', () => {
   });
 });
 
-describe('Paste import: pressing the mouse outside the grid keeps focus on it', () => {
+describe('Paste import: pressing the mouse keeps focus on the paste target', () => {
   it('pressing the mouse on the toast stack itself, between toasts, does not move focus', () => {
     renderAndPaste(SAMPLE_A_ZEROS.slice(0, 40) + 'x' + SAMPLE_A_ZEROS.slice(41, 79));
     expect(fireEvent.mouseDown(toastRegion())).toBe(false);
@@ -404,11 +414,18 @@ describe('Paste import: pressing the mouse outside the grid keeps focus on it', 
     expect(fireEvent.mouseDown(screen.getByRole('main'))).toBe(false);
   });
 
-  it('pressing the mouse on a cell is left to the browser, which focuses the grid', () => {
+  // The board itself cannot take focus (only the paste target input can), so
+  // pressing the mouse on a cell must not let the browser move focus off it:
+  // drags would otherwise lose focus, and every cell click would restart the
+  // flash (import.md §2 keeps focus on the grid through clicks).
+  it('pressing the mouse on a cell does not move focus off the paste target', () => {
     const grid = renderApp();
     const [cell] = cellsOf(grid);
     if (cell === undefined) throw new Error('expected a cell');
-    expect(fireEvent.mouseDown(cell)).toBe(true);
+    expect(fireEvent.mouseDown(cell)).toBe(false);
+    // jsdom does not move focus on mousedown, so this always passes; the
+    // default-prevented check above is the one that guards the fix.
+    expect(grid).toHaveFocus();
   });
 });
 
@@ -423,10 +440,10 @@ describe('Paste import: Escape dismisses every toast', () => {
   it('pressing Escape leaves the grid as it was', () => {
     const grid = renderApp();
     focusGrid(grid);
-    const before = grid.innerHTML;
+    const before = boardOf(grid).innerHTML;
     paste(SAMPLE_A_ZEROS.slice(0, 79));
     fireEvent.keyDown(grid, { key: 'Escape' });
-    expect(grid.innerHTML).toBe(before);
+    expect(boardOf(grid).innerHTML).toBe(before);
     expect(toastsOnScreen()).toHaveLength(0);
   });
 });
@@ -473,8 +490,8 @@ describe('Paste import: the empty grid shows a hint', () => {
   it('the hint sits below the grid, outside it', () => {
     const grid = renderApp();
     const hint = screen.getByText('Paste a puzzle to start');
-    expect(grid.contains(hint)).toBe(false);
-    expect(grid.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(boardOf(grid).contains(hint)).toBe(false);
+    expect(boardOf(grid).compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('the hint takes its color from a token', () => {
@@ -496,46 +513,46 @@ describe('Paste import: the grid flashes when it takes focus', () => {
   const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
   it('the grid is flashing as soon as the app opens, since it takes focus then', () => {
-    expect(renderApp()).toHaveAttribute('data-flash');
+    expect(boardOf(renderApp())).toHaveAttribute('data-flash');
   });
 
   it('focusing the grid again starts a flash', () => {
     const grid = renderApp();
     wait(1_000);
-    expect(grid).not.toHaveAttribute('data-flash');
+    expect(boardOf(grid)).not.toHaveAttribute('data-flash');
     act(() => grid.blur());
     act(() => grid.focus());
-    expect(grid).toHaveAttribute('data-flash');
+    expect(boardOf(grid)).toHaveAttribute('data-flash');
   });
 
   it('the flash ends after exactly 1 second', () => {
     const grid = renderApp();
     wait(999);
-    expect(grid).toHaveAttribute('data-flash');
+    expect(boardOf(grid)).toHaveAttribute('data-flash');
     wait(1);
-    expect(grid).not.toHaveAttribute('data-flash');
+    expect(boardOf(grid)).not.toHaveAttribute('data-flash');
   });
 
   it('a focus during a flash restarts it, with a fresh second', () => {
     const grid = renderApp();
-    const first = grid.getAttribute('data-flash');
+    const first = boardOf(grid).getAttribute('data-flash');
     wait(600);
     // The window regaining focus refires focus on the grid.
     fireEvent.focus(grid);
-    const second = grid.getAttribute('data-flash');
+    const second = boardOf(grid).getAttribute('data-flash');
     expect(second).not.toBeNull();
     // A changed value swaps the animation, so the browser starts it over.
     expect(second).not.toBe(first);
     wait(999);
-    expect(grid).toHaveAttribute('data-flash');
+    expect(boardOf(grid)).toHaveAttribute('data-flash');
     wait(1);
-    expect(grid).not.toHaveAttribute('data-flash');
+    expect(boardOf(grid)).not.toHaveAttribute('data-flash');
   });
 
   it('the flash leaves the Givens on screen', () => {
     const grid = renderAndPaste('7' + '.'.repeat(80));
     fireEvent.focus(grid);
-    expect(grid).toHaveAttribute('data-flash');
+    expect(boardOf(grid)).toHaveAttribute('data-flash');
     expect(cellsOf(grid)[0]).toHaveTextContent(/^7$/);
     // The flash is the grid's background, so nothing above it may paint one.
     for (const { selector, body } of cssRules()) {
@@ -562,8 +579,8 @@ function keyframesOf(name: string): { from: string; to: string } {
 
 describe('Paste import: the flash and the missing focus ring, as CSS', () => {
   // jsdom runs no animations, so these check App.css as text.
-  it('the focused grid shows no outline', () => {
-    const rule = /\.grid:focus\s*\{([^}]*)\}/.exec(appCss);
+  it('the focused paste target shows no outline', () => {
+    const rule = /\.paste-target\s*\{([^}]*)\}/.exec(appCss);
     expect(rule?.[1]).toMatch(/outline:\s*none/);
     expect(appCss).not.toMatch(/\.grid:focus-visible/);
     for (const { selector, body } of cssRules()) {
@@ -588,5 +605,88 @@ describe('Paste import: the flash and the missing focus ring, as CSS', () => {
     const keyframes = appCss.match(/@keyframes grid-focus-flash-\w+\s*\{[^@]*?\n\}/g) ?? [];
     expect(keyframes).toHaveLength(2);
     for (const block of keyframes) expect(block).toMatch(/from\s*\{[^}]*var\(--grid-focus-flash\)/);
+  });
+});
+
+// TASK-13: in a real browser (Firefox 160), pasting while the grid has focus
+// did nothing. Firefox hands paste events and clipboard text only to an
+// editable target, so with a plain focusable div the paste event fires on the
+// page (document) with empty clipboard data, and a handler on the grid never
+// runs. jsdom fires paste wherever a test aims it, which is why the tests
+// above passed while the app was broken. jsdom cannot reproduce Firefox's
+// behavior, so these tests pin down the parts of the fix it can check: the
+// grid's focus is owned by a read-only input (an editable target, so the
+// browser hands it the clipboard text), a paste is handled on the window
+// wherever it is aimed while that input has focus, and the input lets no
+// typing change it or the grid and shows no caret.
+// The page-aimed pastes below carry full clipboard text, so they test the
+// window-level listener, not Firefox's empty pre-fix page paste.
+describe('Paste import: a paste reaches the Puzzle the way a real browser sends it (TASK-13)', () => {
+  /** A paste aimed at the page rather than the grid, carrying the clipboard text: exercises the window-level listener. */
+  function pasteOnPage(text: string): boolean {
+    return fireEvent.paste(document.body, {
+      clipboardData: {
+        types: ['text/plain'],
+        getData: (format: string) => (format === 'text/plain' || format === 'text' ? text : ''),
+      },
+    });
+  }
+
+  it('a paste the browser aims at the page still loads the Givens while the grid has focus', () => {
+    const grid = renderApp();
+    focusGrid(grid);
+    pasteOnPage(SAMPLE_A_ZEROS);
+    expect(gridText(grid)).toBe(normalized(SAMPLE_A_ZEROS));
+  });
+
+  it('a rejected paste the browser aims at the page still shows the parse error toasts', () => {
+    const grid = renderApp();
+    focusGrid(grid);
+    pasteOnPage(SAMPLE_A_ZEROS.slice(0, 40) + 'x' + SAMPLE_A_ZEROS.slice(41, 79));
+    expect(toastTexts()).toEqual(['found 79 cells, expected 81', "unexpected 'x' at row 5, column 5"]);
+    expect(gridText(grid)).toBe('.'.repeat(81));
+  });
+
+  it('the paste target is a focusable input, so the browser hands it the clipboard text', () => {
+    const target = renderApp();
+    expect(target).toBeInstanceOf(HTMLInputElement);
+    // A disabled input receives no paste; a read-only one does.
+    expect(target).not.toBeDisabled();
+    target.focus();
+    expect(document.activeElement).toBe(target);
+    paste(SAMPLE_A_ZEROS);
+    expect(gridText(target)).toBe(normalized(SAMPLE_A_ZEROS));
+  });
+
+  it('typing into the paste target inserts no text: it is read-only and the cells stay empty', () => {
+    const target = renderApp();
+    expect(target).toBeInstanceOf(HTMLInputElement);
+    expect(target).toHaveAttribute('readonly');
+    target.focus();
+    target.dispatchEvent(
+      new InputEvent('beforeinput', { inputType: 'insertText', data: 'x', bubbles: true, cancelable: true }),
+    );
+    // jsdom never inserts beforeinput text, so this value check cannot fail
+    // here; the readonly assertion above is the one with teeth (dropping
+    // readOnly fails the test).
+    expect((target as HTMLInputElement).value).toBe('');
+    expect(gridText(target)).toBe('.'.repeat(81));
+  });
+
+  it('the paste target shows no caret, and its caret color comes from a token in both color schemes', () => {
+    const rules = parseCss(appCss);
+    expect(propertyOf(rules, '.paste-target', 'caret-color')).toMatch(/^var\(--grid-caret\)$/);
+    // The board is not editable, so it needs no caret of its own.
+    expect(propertyOf(rules, '.grid', 'caret-color')).toBeUndefined();
+    const light = rules.filter(isLightSchemeRule).flatMap((rule) => rule.declarations);
+    const dark = rules.filter(isDarkSchemeRule).flatMap((rule) => rule.declarations);
+    expect(light.map((d) => d.property)).toContain('--grid-caret');
+    expect(dark.map((d) => d.property)).toContain('--grid-caret');
+    for (const scheme of ['light', 'dark'] as const) {
+      const caret = resolveVars('var(--grid-caret)', schemeTokens(rules, scheme)).trim();
+      // Invisible: fully transparent, so the caret cannot read as a focus indicator.
+      const alpha = caret.toLowerCase() === 'transparent' ? 0 : parseColor(caret).a;
+      expect(alpha, `${scheme}: --grid-caret is ${caret}`).toBe(0);
+    }
   });
 });

@@ -2,6 +2,7 @@
 // visibly distinguished (TASK-1, AC #5).
 import { render, screen, within } from '@testing-library/react';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 function renderApp() {
   render(<App />);
@@ -10,7 +11,7 @@ function renderApp() {
 
 /** The cells of the grid as rows[row][column], both 0-based here. */
 function cellsByRow(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }

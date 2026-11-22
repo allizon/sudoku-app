@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import type { Store } from '../core/store';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 /** A Store kept in a Map; it survives an unmount, as browser storage survives a reload. */
 function memoryStore(): Store & { saved: Map<string, unknown> } {
@@ -115,7 +116,7 @@ describe('Color scheme: a mouse-only toggle switches between light and dark (AC 
 
   it('the toggle is outside the grid', () => {
     const { grid } = renderApp(memoryStore());
-    expect(grid).not.toContainElement(toggle());
+    expect(boardOf(grid)).not.toContainElement(toggle());
   });
 
   it('clicking the toggle switches to the dark color scheme', () => {
@@ -136,7 +137,7 @@ describe('Color scheme: a mouse-only toggle switches between light and dark (AC 
     click(toggle());
     expect(grid).toHaveFocus();
     fireEvent.keyDown(grid, { key: 'ArrowRight' });
-    expect(within(grid).getAllByRole('gridcell')[1]).toHaveAttribute('aria-selected', 'true');
+    expect(within(boardOf(grid)).getAllByRole('gridcell')[1]).toHaveAttribute('aria-selected', 'true');
   });
 
   it('the toggle is not in the keyboard tab order', () => {
@@ -148,11 +149,11 @@ describe('Color scheme: a mouse-only toggle switches between light and dark (AC 
     const { grid } = renderApp(memoryStore());
     paste(puzzle1);
     fireEvent.keyDown(grid, { key: 'ArrowDown' });
-    const before = within(grid)
+    const before = within(boardOf(grid))
       .getAllByRole('gridcell')
       .map((cell) => [cell.getAttribute('aria-label'), cell.getAttribute('aria-selected')]);
     click(toggle());
-    const after = within(grid)
+    const after = within(boardOf(grid))
       .getAllByRole('gridcell')
       .map((cell) => [cell.getAttribute('aria-label'), cell.getAttribute('aria-selected')]);
     expect(after).toEqual(before);

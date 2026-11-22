@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import puzzleSeed from '../../fixtures/puzzles/puzzle-seed.txt?raw';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 /** App.css as written (see paste-import.test.tsx for why it is read from disk). */
 const appCss = readFileSync(`${import.meta.dirname}/App.css`, 'utf8');
@@ -26,7 +27,7 @@ function renderApp() {
 }
 
 function cellsByRow(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }
@@ -167,9 +168,9 @@ describe('Fill mode: a digit key on a Given does nothing', () => {
     const grid = renderApp();
     paste(puzzle1);
     click(cellAt(grid, 0, 2));
-    const before = grid.innerHTML;
+    const before = boardOf(grid).innerHTML;
     for (let digit = 1; digit <= 9; digit += 1) pressDigit(digit);
-    expect(grid.innerHTML).toBe(before);
+    expect(boardOf(grid).innerHTML).toBe(before);
   });
 });
 
@@ -420,9 +421,9 @@ describe('Fill mode: a grid holding only a Placed digit counts as loaded, so a p
   it('pasting leaves the grid exactly as it was until the player confirms', () => {
     const grid = renderApp();
     pressDigit(5);
-    const before = grid.innerHTML;
+    const before = boardOf(grid).innerHTML;
     paste(puzzle1);
-    expect(grid.innerHTML).toBe(before);
+    expect(boardOf(grid).innerHTML).toBe(before);
   });
 
   it('pasting shows the replace-puzzle confirmation', () => {

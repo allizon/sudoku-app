@@ -7,6 +7,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import puzzle2 from '../../fixtures/puzzles/puzzle-2.txt?raw';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 /** The grid as 81 characters: a cell's digit, or `.` for a cell showing nothing. */
 function gridText(grid: HTMLElement): string {
@@ -17,7 +18,7 @@ function gridText(grid: HTMLElement): string {
 
 /** The 81 cells of the grid, left to right, top to bottom. */
 function cellsOf(grid: HTMLElement): HTMLElement[] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .flatMap((row) => within(row).getAllByRole('gridcell'));
 }
@@ -117,6 +118,23 @@ describe('Replace-puzzle confirmation: asking', () => {
     expect(hasConfirmationDialog()).toBe(false);
     expect(gridText(grid)).toBe(PUZZLE1_WITH_7_PLACED);
     expect(screen.getByRole('alert')).not.toBeEmptyDOMElement();
+  });
+});
+
+describe('Replace-puzzle confirmation: pasting while it is open', () => {
+  // The paste listener is on the window (TASK-13), so it hears a paste wherever
+  // focus is; it acts only while the grid has focus, and the dialog holds focus.
+  it('a paste while the confirmation is open does nothing: the dialog stays, the Puzzle is unchanged, and confirming still imports the first paste', () => {
+    const grid = renderAndPaste(puzzle1);
+    pressKey('7', { code: 'Digit7' });
+    paste(puzzle2);
+    expect(hasConfirmationDialog()).toBe(true);
+    paste(puzzle1); // a different Puzzle, pasted with focus on Cancel
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /cancel/i }));
+    expect(gridText(grid)).toBe(PUZZLE1_WITH_7_PLACED);
+    pressKey('Enter');
+    expect(gridText(grid)).toBe(normalized(puzzle2));
   });
 });
 
@@ -254,6 +272,6 @@ describe('Replace-puzzle confirmation: layout safety', () => {
     paste(puzzle2);
     const grid = screen.getByRole('grid');
     const dialog = confirmationDialog();
-    expect(grid.contains(dialog)).toBe(false);
+    expect(boardOf(grid).contains(dialog)).toBe(false);
   });
 });

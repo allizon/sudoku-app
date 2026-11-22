@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import puzzle1 from '../../fixtures/puzzles/puzzle-1.txt?raw';
 import { App } from './App';
+import { boardOf } from './test-support/board';
 
 /** App.css as written (see paste-import.test.tsx for why it is read from disk). */
 const appCss = readFileSync(`${import.meta.dirname}/App.css`, 'utf8');
@@ -19,7 +20,7 @@ function renderApp() {
 
 /** The cells of the grid as rows[row][column], both 0-based. */
 function cellsByRow(grid: HTMLElement): HTMLElement[][] {
-  return within(grid)
+  return within(boardOf(grid))
     .getAllByRole('row')
     .map((row) => within(row).getAllByRole('gridcell'));
 }
@@ -275,12 +276,12 @@ describe('Selected cell: letter keys with no meaning in M0 do nothing', () => {
     const grid = renderApp();
     paste(puzzle1);
     click(cellAt(grid, 1, 1));
-    const before = grid.innerHTML;
+    const before = boardOf(grid).innerHTML;
     for (const letter of meaningless) {
       press(letter);
       press(letter.toUpperCase());
     }
-    expect(grid.innerHTML).toBe(before);
+    expect(boardOf(grid).innerHTML).toBe(before);
     expect(selectedPosition(grid)).toEqual([1, 1]);
   });
 
