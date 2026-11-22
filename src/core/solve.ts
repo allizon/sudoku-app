@@ -1,7 +1,8 @@
-// The solver: classifies a Puzzle set by its number of solutions (import.md
-// §4): no solution, exactly one, or more than one. Import validation (§4)
-// rejects a set with none or more than one; feedback (§4, §5) consumes the
-// found solution of a set with exactly one.
+// The solver: classifies the Puzzle's Givens by their number of solutions
+// (import.md §4): no solution, exactly one, or more than one. Import
+// validation (import.md §4) rejects a Puzzle with none or more than one;
+// feedback (feedback.md §4, §5) consumes the found solution of a Puzzle with
+// exactly one.
 //
 // The search is exhaustive backtracking: it keeps searching after the first
 // solution and stops only when the search space is used up (proving exactly
@@ -16,7 +17,7 @@ export type DigitRow = readonly Digit[];
 /** A solved grid: nine rows of nine digits. */
 export type Solution = readonly DigitRow[];
 
-/** What the exhaustive search proved about a Puzzle set. */
+/** What the exhaustive search proved about the Puzzle's Givens. */
 export type SolverResult =
   | { readonly kind: 'none' }
   | { readonly kind: 'one'; readonly solution: Solution }
@@ -46,6 +47,13 @@ function toSolution(grid: readonly (Digit | 0)[]): Solution {
   );
 }
 
+/** The entry at an index the solver computed itself; a miss is a solver bug. */
+function at<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new Error(`solver: index ${index} out of range`);
+  return item;
+}
+
 /** Cell index (0–80) for a 0-based row and column, read left to right. */
 const indexOf = (r: number, c: number): number => r * GRID_SIZE + c;
 
@@ -60,7 +68,7 @@ const UNITS_OF: readonly (readonly [number, number, number])[] = Array.from(
 );
 
 /**
- * Classifies the Puzzle set by its Givens alone: the Solution agrees with
+ * Classifies the Puzzle by its Givens alone: the Solution agrees with
  * every Given (CONTEXT.md), so Placed digits and Candidates are ignored.
  * Returns 'none', 'one' with the found solution, or 'many'.
  */
@@ -70,14 +78,14 @@ export function solvePuzzle(puzzle: Puzzle): SolverResult {
   // used[u]: the digits unit u (rows 0–8, columns 9–17, boxes 18–26) holds.
   const used = new Array<number>(3 * GRID_SIZE).fill(0);
 
-  const unitsOf = (i: number): readonly [number, number, number] => UNITS_OF[i] ?? [0, 0, 0];
+  const unitsOf = (i: number): readonly [number, number, number] => at(UNITS_OF, i);
   const usedAt = (i: number): number => {
     const [row, column, box] = unitsOf(i);
-    return (used[row] ?? 0) | (used[column] ?? 0) | (used[box] ?? 0);
+    return at(used, row) | at(used, column) | at(used, box);
   };
   const setUnits = (i: number, digit: Digit, on: boolean): void => {
     for (const u of unitsOf(i)) {
-      const mask = used[u] ?? 0;
+      const mask = at(used, u);
       used[u] = on ? mask | bit(digit) : mask & ~bit(digit);
     }
   };
