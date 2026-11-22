@@ -484,3 +484,14 @@ _The entries from here to "2026-10-25 — Moving to Claude Code" were written af
 - **Lesson (test-writer convention working as designed):** every "does nothing" test primed with a live undo/redo is what turned a tiny helper slip into a caught contradiction the same day, instead of a wrong spec heading to production. The engine's first take had to be rewritten once for trail semantics and once for multi-step discard order; the tests caught both.
 - Merged and pushed (deploys), branch deleted. Marked TASK-16 Done with all 7 criteria checked and the final summary on the ticket. Today's log entries left uncommitted for the once-a-day commit.
 
+
+## 2026-11-16 — task-13 repro attempt, then task-15
+
+- Alix asked what's next; TASK-13 (paste does nothing) was up first. Repro attempt on branch task-13/paste-does-nothing: NOT reproducible in Playwright WebKit against the dev server or a production build (`vite preview`) — paste loads Givens, toasts work, multiline paste works. Chrome is not installed on this machine, so its real-browser behavior is untested.
+- Alix: "i don't even remember how we got task-13 — i think it was found by a previous agent run. i'm happy to skip that for now"; also "firefox *is* installed on this computer, and is in fact my default browser". TASK-13 put back on the board with the repro notes and deferred.
+- **Lesson:** Playwright fires synthetic paste events, which can mask real-browser-only clipboard behavior; a synthetic-only "cannot reproduce" is not a clean bill. When revisiting TASK-13, test in Alix's Firefox first.
+- Alix picked TASK-15 next. test-writer produced 10 tests (6 red, 4 green regression guards); Alix approved with "sure" after one preventDefault judgment call was stated.
+- The green step surfaced the scale the ticket implied but didn't state: ~142 existing tests across 4 files encode the old behavior (digits working before a puzzle loads) and had to load a puzzle first. A shared `renderApp` change per file (paste the seed fixture) kept the diff small.
+- Claude's own call, flagged for review: the seed fixture is puzzle-1 with the Givens blanked at the 8 cells tests touch — a first take with a single Given would be rejected by TASK-18's future import validation (no solution) and re-break everything. Verified uniquely solvable (33 Givens, 1 solution) with a throwaway script.
+- Review round 1 (in-session; this harness has no subagent dispatch): 1 major (the seed, fixed), 2 minors (1 fixed, 1 declined — per-file helper convention). Recorded on the ticket.
+- Committed the log-bearing chore on main mid-task (TASK-12 status flip, TASK-13 deferral), and accidentally committed `.playwright-cli/` snapshots with it; removed and gitignored in a follow-up chore. **Lesson:** `git add -A` before a chore commit sweeps browser-session droppings into main; exclude the tool's cache dirs explicitly.
