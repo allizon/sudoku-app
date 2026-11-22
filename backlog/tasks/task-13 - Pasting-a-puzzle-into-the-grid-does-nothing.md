@@ -1,11 +1,11 @@
 ---
 id: TASK-13
 title: Pasting a puzzle into the grid does nothing
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-10-26T01:31:00Z'
-updated_date: '2026-11-22T19:16:00Z'
+updated_date: '2026-11-22T20:42:00Z'
 labels:
   - import
 dependencies: []
@@ -26,10 +26,10 @@ Since the latest pushes to main (task-5, fill mode: bf57df0..46f49f1), pasting a
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Pasting a valid ◆PUZZLE into the empty grid with Cmd+V or Ctrl+V loads its ◆GIVENs, as in task-4 (import.md)
-- [ ] #2 Pasting invalid text into the empty grid shows the parse-error toasts again
-- [ ] #3 The bug is reproduced in a real browser before the fix, and the cause is written in the task notes
-- [ ] #4 A test that fails on 46f49f1 covers the cause, so the suite would catch it next time
+- [x] #1 Pasting a valid ◆PUZZLE into the empty grid with Cmd+V or Ctrl+V loads its ◆GIVENs, as in task-4 (import.md)
+- [x] #2 Pasting invalid text into the empty grid shows the parse-error toasts again
+- [x] #3 The bug is reproduced in a real browser before the fix, and the cause is written in the task notes
+- [x] #4 A test that fails on 46f49f1 covers the cause, so the suite would catch it next time
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -77,6 +77,8 @@ Review round 3 (pivot review; code-reviewer + ux-reviewer at c43efb6): both APPR
 - code-reviewer minors: (1) history holds the abandoned editable-grid approach — fixed in step-6 squash; (2) dead .grid:focus rule + its test — FIXED: .paste-target rule carries outline:none, test retargeted, .grid:focus deleted, comments refreshed; (3) two jsdom-toothless assertions (beforeinput value check, toHaveFocus after mouseDown) — comments added; (4) role=grid on an input is not allowed by HTML-ARIA, SR behavior unverified — see ux #1; (5) unconditional preventDefault will block the future I import field's mouse focus — recorded as a spec gap in import.md §2 (that task needs an exception).
 - ux-reviewer minors: (1) a11y tree: Chromium IGNORES aria-owns on an input — rows/cells sit outside the grid node (invalid ARIA), table navigation lost, but aria-activedescendant still announces the selected cell (verified: after paste + arrows + 5 → 'Row 2, column 2, placed 5'), grid name + hint carry over; VoiceOver not verified — follow-up task + spec gap. (2) menu Paste not offered on a read-only input (same as main; not a regression) — note in import.md.
 - Everything else observed in real Firefox + Chromium passes: paste flows, focus/flash, keys, no crash after Cmd+A + dead key, no highlight/caret/outline.
+
+Merged to main 2026-11-22 (ff-only 5047ade..19d3d8c): suite 1227/1227 and typecheck clean on main. AC evidence: #1 paste-import tests (page-aimed + focus-owning input) + real Firefox 160 (headed geckodriver, real clipboard): Cmd+V loads 24 Givens; #2 real Firefox invalid paste shows both parse-error toasts, grid unchanged; #3 reproduced in real Firefox before the fix + verified cause in these notes; #4 test(import) commit 70134eb is red on main (7 failures: the TASK-13 set) and green at the fix.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -126,3 +128,9 @@ Round 3 (pivot): approve with minors; a11y tree change (rows outside grid node i
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Fixed pasting-a-puzzle-doing-nothing in real Firefox: Firefox hands paste events and clipboard text only to an editable target, so the old paste handler on a non-editable grid div never ran. The grid's keyboard focus now lives on a hidden read-only input (role=grid, aria-owns the board) that receives the paste; paste is handled on the window while the input has focus. An earlier contenteditable approach was abandoned after review found real-browser landmines (composition text, selection highlight, a Cmd+A+dead-key crash); the pivot removed that whole class (readOnly blocks all browser edits). Mouse presses never move focus; the flash, digits/chords/undo, and 'no focus indicator' look are unchanged; --grid-caret token added to both schemes. import.md §2 documents the paste target and focus rules. Follow-ups recorded: screen-reader grid-tree limitation (Chromium ignores aria-owns on an input; VoiceOver untested) proposed as a new task; the future I import field needs a mousedown exception.
+<!-- SECTION:FINAL_SUMMARY:END -->
