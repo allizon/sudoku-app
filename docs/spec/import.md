@@ -65,6 +65,7 @@ Every imported ◆PUZZLE is checked in this order; the first failure rejects it.
 | has exactly one ◆SOLUTION                 | Accepted; that ◆SOLUTION becomes the ◆PUZZLE's ◆SOLUTION.                                          |
 
 - The solve runs at import time, and the import waits for it to finish.
+- The solve uses only the ◆GIVENs. It ignores ◆PLACED DIGITs and ◆CANDIDATEs, so a wrong ◆PLACED DIGIT never changes the ◆PUZZLE's ◆SOLUTION; it stays something for feedback to flag.
 
 ## 5. Replacing the current puzzle
 
