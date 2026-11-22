@@ -25,6 +25,9 @@ export type SolverResult =
 
 const DIGITS: readonly Digit[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
+/** Every digit's bit set: the digits open to a cell nothing constrains. */
+const ALL_DIGITS = DIGITS.reduce((mask, digit) => mask | (1 << digit), 0);
+
 /** The bit for a digit; a unit's or cell's digits are held as a bitmask. */
 const bit = (digit: Digit): number => 1 << digit;
 
@@ -67,6 +70,11 @@ const UNITS_OF: readonly (readonly [number, number, number])[] = Array.from(
   },
 );
 
+/** The nine cells of each unit (rows 0–8, columns 9–17, boxes 18–26). */
+const CELLS_OF_UNIT: readonly (readonly number[])[] = Array.from({ length: 3 * GRID_SIZE }, (_, u) =>
+  UNITS_OF.flatMap((units, i) => (units.includes(u) ? [i] : [])),
+);
+
 /**
  * Classifies the Puzzle by its Givens alone: the Solution agrees with
  * every Given (CONTEXT.md), so Placed digits and Candidates are ignored.
@@ -106,38 +114,90 @@ export function solvePuzzle(puzzle: Puzzle): SolverResult {
   let count = 0;
   let firstSolution: Solution | undefined;
 
+  // open[i]: the digits still open to free cell i (0 for a filled cell),
+  // refreshed at each step of the search.
+  const open = new Array<number>(GRID_SIZE * GRID_SIZE).fill(0);
+
+  /** Fills cell i with digit, searches on, then empties it again. */
+  function tryPlacing(i: number, digit: Digit): void {
+    grid[i] = digit;
+    setUnits(i, digit, true);
+    search();
+    grid[i] = 0;
+    setUnits(i, digit, false);
+  }
+
   function search(): void {
-    // The next cell to fill is the free cell with the fewest digits still
-    // open to it. This only orders the search: every branch is still
-    // explored until a second solution is found.
-    let best = -1;
-    let bestOpen = 0;
-    let bestCount = GRID_SIZE + 1;
+    // Each step branches on the smallest forced choice it can find:
+    //  - a free cell, over the digits open to it (the cell must hold one), or
+    //  - a unit and a digit it lacks, over the unit's cells open to that
+    //    digit (the unit must hold it somewhere; a hidden single when only
+    //    one cell is open).
+    // Either way the branches cover every completion, and a choice with no
+    // options ends the branch, so the search stays exhaustive: it stops early
+    // only once a second solution is proven.
+    let bestCell = -1;
+    let bestCellOpen = 0;
+    let bestSize = GRID_SIZE + 1;
+    let anyFree = false;
     for (let i = 0; i < grid.length; i += 1) {
-      if (grid[i] !== 0) continue;
-      const open = ~usedAt(i);
-      const n = digitCount(open);
+      if (grid[i] !== 0) {
+        open[i] = 0;
+        continue;
+      }
+      anyFree = true;
+      const cellOpen = ALL_DIGITS & ~usedAt(i);
+      open[i] = cellOpen;
+      const n = digitCount(cellOpen);
       if (n === 0) return; // a free cell no digit fits: no completion here
-      if (n < bestCount) {
-        best = i;
-        bestOpen = open;
-        bestCount = n;
+      if (n < bestSize) {
+        bestCell = i;
+        bestCellOpen = cellOpen;
+        bestSize = n;
       }
     }
-    if (best === -1) {
+    if (!anyFree) {
       // No free cell left: the grid is complete, so this is a solution.
       count += 1;
       if (count === 1) firstSolution = toSolution(grid);
       return;
     }
-    for (const digit of DIGITS) {
-      if ((bestOpen & bit(digit)) === 0) continue;
-      grid[best] = digit;
-      setUnits(best, digit, true);
-      search();
-      grid[best] = 0;
-      setUnits(best, digit, false);
-      if (count >= 2) return; // a second solution is proven; stop
+
+    let bestUnit = -1;
+    let bestDigit: Digit = 1;
+    if (bestSize > 1) {
+      for (let u = 0; u < CELLS_OF_UNIT.length; u += 1) {
+        const unitUsed = at(used, u);
+        const cells = at(CELLS_OF_UNIT, u);
+        for (const digit of DIGITS) {
+          if ((unitUsed & bit(digit)) !== 0) continue;
+          let n = 0;
+          for (const i of cells) {
+            if ((at(open, i) & bit(digit)) !== 0) n += 1;
+          }
+          if (n === 0) return; // a digit with no cell left in this unit
+          if (n < bestSize) {
+            bestUnit = u;
+            bestDigit = digit;
+            bestSize = n;
+          }
+        }
+      }
+    }
+
+    if (bestUnit === -1) {
+      for (const digit of DIGITS) {
+        if ((bestCellOpen & bit(digit)) === 0) continue;
+        tryPlacing(bestCell, digit);
+        if (count >= 2) return; // a second solution is proven; stop
+      }
+    } else {
+      // Snapshot the options: open[] is overwritten by deeper steps.
+      const cells = at(CELLS_OF_UNIT, bestUnit).filter((i) => (at(open, i) & bit(bestDigit)) !== 0);
+      for (const i of cells) {
+        tryPlacing(i, bestDigit);
+        if (count >= 2) return; // a second solution is proven; stop
+      }
     }
   }
 
