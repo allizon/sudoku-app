@@ -133,3 +133,128 @@ describe('the solve finishes in under a second (import.md §4)', () => {
     expect(elapsed).toBeLessThan(1000);
   }, 120_000);
 });
+
+describe('the solve branches over every open cell of a unit', () => {
+  it('a sparse puzzle whose search branches on a digit with several open cells in a unit classifies as many', () => {
+    // 20 Givens, no conflicting Givens; a plain backtracking count also finds
+    // two solutions. A solver that tries only some of a unit's open cells for
+    // a digit misses every solution and answers none.
+    const sparse = puzzleOf('.84..5............7..3..8......3...68.....12..1..8.5...3.4.6....6...8..1.........');
+    expect(solvePuzzle(sparse)).toMatchObject({ kind: 'many' });
+  });
+});
+
+describe('the solve agrees with a plain backtracking count', () => {
+  /** The 20 cells sharing a row, column, or box with each cell (0-80). */
+  const PEERS: readonly (readonly number[])[] = Array.from({ length: 81 }, (_, i) => {
+    const r = Math.floor(i / 9);
+    const c = i % 9;
+    const peers = new Set<number>();
+    for (let k = 0; k < 9; k += 1) {
+      peers.add(r * 9 + k);
+      peers.add(k * 9 + c);
+    }
+    const br = r - (r % 3);
+    const bc = c - (c % 3);
+    for (let a = 0; a < 3; a += 1) {
+      for (let b = 0; b < 3; b += 1) peers.add((br + a) * 9 + bc + b);
+    }
+    peers.delete(i);
+    return [...peers];
+  });
+
+  /** Whether a digit fits cell i: no peer holds it. */
+  const fits = (grid: readonly number[], i: number, digit: number): boolean =>
+    (PEERS[i] ?? []).every((p) => grid[p] !== digit);
+
+  /**
+   * Deliberately simple reference: the first empty cell, digits 1-9 in
+   * order, peers checked, stopping at the second solution. Returns the
+   * number of solutions (0, 1, or 2 meaning two or more) and the first.
+   */
+  function referenceCount(givens: readonly number[]): { count: number; first?: string } {
+    const grid = [...givens];
+    if (grid.some((digit, i) => digit !== 0 && !fits(grid, i, digit))) return { count: 0 };
+    let count = 0;
+    let first: string | undefined;
+    const search = (): void => {
+      const i = grid.indexOf(0);
+      if (i === -1) {
+        count += 1;
+        if (count === 1) first = grid.join('');
+        return;
+      }
+      for (let digit = 1; digit <= 9; digit += 1) {
+        if (!fits(grid, i, digit)) continue;
+        grid[i] = digit;
+        search();
+        grid[i] = 0;
+        if (count >= 2) return;
+      }
+    };
+    search();
+    return first === undefined ? { count } : { count, first };
+  }
+
+  /** mulberry32: a small seeded PRNG, so the batch is the same on every run. */
+  function seededRandom(seed: number): () => number {
+    let a = seed;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * 80 Puzzles from Sample A's and puzzle-1's Solutions, each blanked down to
+   * 22-40 Givens; about a third have one Given changed to another digit that
+   * conflicts with no Given, so puzzles with no solution appear. Seed and
+   * sizes are chosen so the reference count stays fast; changing any of them
+   * changes the batch.
+   */
+  function seededBatch(): number[][] {
+    const random = seededRandom(2);
+    const batch: number[][] = [];
+    for (let k = 0; k < 80; k += 1) {
+      const grid = [...(k % 2 === 1 ? SAMPLE_A_SOLUTION : PUZZLE_1_SOLUTION)].map(Number);
+      const order = Array.from({ length: 81 }, (_, i) => i);
+      for (let i = 80; i > 0; i -= 1) {
+        const j = Math.floor(random() * (i + 1));
+        [order[i], order[j]] = [order[j] ?? 0, order[i] ?? 0];
+      }
+      const kept = 22 + Math.floor(random() * 19);
+      for (const i of order.slice(kept)) grid[i] = 0;
+      if (random() < 0.35) {
+        const i = order[Math.floor(random() * kept)] ?? 0;
+        const others: number[] = [];
+        for (let digit = 1; digit <= 9; digit += 1) {
+          if (digit !== grid[i] && fits(grid, i, digit)) others.push(digit);
+        }
+        if (others.length > 0) grid[i] = others[Math.floor(random() * others.length)] ?? 0;
+      }
+      batch.push(grid);
+    }
+    return batch;
+  }
+
+  it('a seeded batch of sparse puzzles gets the same classification, and the same Solution when there is one', () => {
+    const KIND_OF_COUNT = ['none', 'one', 'many'] as const;
+    const kinds = { none: 0, one: 0, many: 0 };
+    for (const givens of seededBatch()) {
+      const text = givens.join('');
+      const expected = referenceCount(givens);
+      const kind = KIND_OF_COUNT[expected.count] ?? 'many';
+      kinds[kind] += 1;
+      const result = solvePuzzle(puzzleOf(text));
+      expect(result.kind, text).toBe(kind);
+      if (result.kind === 'one' && expected.first !== undefined) {
+        expect(result.solution, text).toEqual(solutionOf(expected.first));
+      }
+    }
+    // The batch covers all three classifications, so it cannot drift into
+    // testing only one of them.
+    expect(kinds).toEqual({ none: 17, one: 5, many: 58 });
+  });
+});
