@@ -88,10 +88,48 @@ describe('a puzzle with no solution', () => {
     expect(solvePuzzle(conflict)).toMatchObject({ kind: 'none' });
   });
 
+  // The three sparse conflicts below have many completions apart from the
+  // conflict, so only the conflict check stops the search. Without the check
+  // these tests never pass (the search runs for minutes).
+  it('two equal Givens in a row, every other cell empty, classify as none', () => {
+    // A 5 at row 1, column 1 and a 5 at row 1, column 5; nothing else.
+    const conflict = puzzleOf('5...5............................................................................');
+    expect(solvePuzzle(conflict)).toMatchObject({ kind: 'none' });
+  });
+
+  it('two equal Givens in a column, every other cell empty, classify as none', () => {
+    // A 5 at row 1, column 1 and a 5 at row 5, column 1; nothing else.
+    const conflict = puzzleOf('5...................................5............................................');
+    expect(solvePuzzle(conflict)).toMatchObject({ kind: 'none' });
+  });
+
+  it('two equal Givens in a box, sharing neither row nor column, every other cell empty, classify as none', () => {
+    // A 5 at row 1, column 1 and a 5 at row 2, column 2, both in the top-left
+    // box; nothing else.
+    const conflict = puzzleOf('5.........5......................................................................');
+    expect(solvePuzzle(conflict)).toMatchObject({ kind: 'none' });
+  });
+
   it('a puzzle with no conflicting Givens but no solution classifies as none', () => {
     // Sample A with a 4 added at row 1, column 1: the 4 conflicts with no
     // Given, but the exhaustive search proves no solution completes the set.
     const unsolvable = puzzleOf('420060080700001009000809000072000600100000007005000930000307000300500004010020060');
     expect(solvePuzzle(unsolvable)).toMatchObject({ kind: 'none' });
   });
+});
+
+describe('the solve finishes in under a second (import.md §4)', () => {
+  // A sparse Puzzle with no conflicting Givens and no Solution: only a
+  // search that proves no completion quickly finishes in time. The time is
+  // checked with an explicit assertion, because Vitest's timeout cannot
+  // interrupt a synchronous call; the generous `it` timeout lets a slow solve
+  // finish and fail on the time assertion instead.
+  it('a sparse puzzle with no conflicting Givens and no solution classifies as none in under a second', () => {
+    const unsolvable = puzzleOf('.....5.8....6.1.43..........1.5........1.6...3.......553.....61........4.........');
+    const start = performance.now();
+    const result = solvePuzzle(unsolvable);
+    const elapsed = performance.now() - start;
+    expect(result).toMatchObject({ kind: 'none' });
+    expect(elapsed).toBeLessThan(1000);
+  }, 120_000);
 });
