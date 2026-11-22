@@ -64,7 +64,7 @@ Every imported ◆PUZZLE is checked in this order; the first failure rejects it.
 | has more than one ◆SOLUTION               | Rejected: "This puzzle has more than one solution — check for a missing digit."                 |
 | has exactly one ◆SOLUTION                 | Accepted; that ◆SOLUTION becomes the ◆PUZZLE's ◆SOLUTION.                                          |
 
-- The solve runs at import time, and the import waits for it to finish.
+- The solve runs at import time, and the import waits for it to finish. The solve finishes in under a second, so the import needs no busy state.
 - The solve uses only the ◆GIVENs. It ignores ◆PLACED DIGITs and ◆CANDIDATEs, so a wrong ◆PLACED DIGIT never changes the ◆PUZZLE's ◆SOLUTION; it stays something for feedback to flag.
 
 ## 5. Replacing the current puzzle
