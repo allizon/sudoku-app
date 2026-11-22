@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { loadColorScheme, saveColorScheme, type ColorScheme } from '../core/color-scheme';
 import { centerMarksOf, cornerMarksOf } from '../core/candidates';
 import { clearCell, clearLayer } from '../core/clear';
@@ -125,7 +132,10 @@ export function App({ store: givenStore }: AppProps) {
   const [held, setHeld] = useState<HeldLetters>(NONE_HELD);
   // undefined while C and S are both held: digit presses then do nothing.
   const activeMode = activeEntryMode(entryMode, held);
+  // The board draws the grid; the paste target is the hidden input that owns
+  // keyboard focus and receives pastes (import.md §2).
   const gridRef = useRef<HTMLDivElement>(null);
+  const pasteTargetRef = useRef<HTMLInputElement>(null);
   const empty = isEmptyPuzzle(puzzle);
   // Each focus starts a 1-second flash (import.md §2). focusCount tells one
   // focus from the next, so a focus mid-flash restarts the timer.
@@ -200,20 +210,22 @@ export function App({ store: givenStore }: AppProps) {
     const next = colorScheme === 'light' ? 'dark' : 'light';
     setColorScheme(next);
     saveColorScheme(store, next);
-    gridRef.current?.focus();
+    pasteTargetRef.current?.focus();
   }
 
   // The grid has focus from the start, so a paste works without a click first.
   useEffect(() => {
-    gridRef.current?.focus();
+    pasteTargetRef.current?.focus();
   }, []);
 
   // Paste imports onto an empty grid directly, asks before replacing a Puzzle
   // the player has worked on, and loads a Puzzle of only Givens without asking.
   // A rejected paste leaves the grid as it was and never shows the confirmation.
-  function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
+  // A paste counts only while the grid has focus (import.md §2).
+  function handlePaste(event: globalThis.ClipboardEvent) {
+    if (document.activeElement !== pasteTargetRef.current) return;
     event.preventDefault();
-    const result = parsePuzzle(event.clipboardData.getData('text/plain'));
+    const result = parsePuzzle(event.clipboardData?.getData('text/plain') ?? '');
     if (!result.ok) {
       for (const error of result.errors) showToast('parse-error', error.message);
       return;
@@ -230,7 +242,22 @@ export function App({ store: givenStore }: AppProps) {
     }
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  // The browser may aim a paste at the grid or at the page, so the window
+  // listens. The ref points at this render's handler, so the listener never
+  // acts on a stale Puzzle; it is added once.
+  const pasteHandlerRef = useRef(handlePaste);
+  useLayoutEffect(() => {
+    pasteHandlerRef.current = handlePaste;
+  });
+  useEffect(() => {
+    function onPaste(event: globalThis.ClipboardEvent) {
+      pasteHandlerRef.current(event);
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Escape') dismissAllToasts();
     // Digits go by physical key, so Shift is fine; Cmd, Ctrl and Alt belong to
     // the browser, and auto-repeat must not toggle (keymap.md §1).
@@ -303,11 +330,12 @@ export function App({ store: givenStore }: AppProps) {
     }
   }
 
-  // Pressing the mouse anywhere outside the grid would otherwise move focus
-  // off it, and a paste would then do nothing (import.md §2).
+  // Pressing the mouse anywhere, cells included, must not move focus off the
+  // paste target, or a paste would then do nothing (import.md §2). The board
+  // itself cannot take focus, so every press is held back; clicks still fire,
+  // so a cell click still selects and buttons still work.
   function handleMouseDown(event: MouseEvent<HTMLElement>) {
-    const grid = gridRef.current;
-    if (grid !== null && event.target instanceof Node && !grid.contains(event.target)) event.preventDefault();
+    event.preventDefault();
   }
 
   function confirmImport() {
@@ -324,31 +352,46 @@ export function App({ store: givenStore }: AppProps) {
 
   // Return focus to the grid when the confirmation dialog closes.
   useEffect(() => {
-    if (pendingImport === null) gridRef.current?.focus();
+    if (pendingImport === null) pasteTargetRef.current?.focus();
   }, [pendingImport]);
 
   // Clicking a cell selects it and keeps keyboard focus on the grid (keymap.md §1).
   function selectCell(row: number, column: number) {
     setSelected({ row, column });
-    gridRef.current?.focus();
+    pasteTargetRef.current?.focus();
   }
 
   return (
     <main className="app" onMouseDown={handleMouseDown}>
       <h1 className="visually-hidden">Sudoku</h1>
-      <div
-        className="grid"
+      {/*
+       * Firefox hands paste events and clipboard text only to an editable
+       * target (TASK-13), so focus lives on this input rather than on the
+       * board. Read-only, it still receives pastes, but the browser can write
+       * nothing into it. It carries the grid's role and name, and aria-owns
+       * points assistive technology at the board's rows.
+       */}
+      <input
+        className="paste-target"
         role="grid"
         aria-label="Sudoku grid"
-        aria-describedby={empty ? 'grid-help' : undefined}
+        id="paste-target"
+        aria-owns="sudoku-grid"
         aria-activedescendant={cellId(selected.row, selected.column)}
+        aria-describedby={empty ? 'grid-help' : undefined}
         tabIndex={0}
+        readOnly
+        spellCheck={false}
+        ref={pasteTargetRef}
+        onFocus={handleFocus}
+        onKeyDown={handleKeyDown}
+      />
+      <div
+        className="grid"
+        id="sudoku-grid"
         ref={gridRef}
         // Alternating a and b swaps the animation, so a focus mid-flash restarts it.
         data-flash={flashing ? (focusCount % 2 === 0 ? 'a' : 'b') : undefined}
-        onFocus={handleFocus}
-        onPaste={handlePaste}
-        onKeyDown={handleKeyDown}
       >
         {puzzle.cells.map((row, r) => (
           <div className="row" role="row" key={r}>

@@ -42,8 +42,10 @@
   --given-digit: #111;
   /* A placed digit: lighter and bluer than a Given. */
   --placed-digit: #2b5fb4;
-  /* The grid's background as it takes focus, fading back over 1s. */
+  /* The board's background when the paste target takes focus, fading back over 1s. */
   --grid-focus-flash: #e8f1ff;
+  /* The paste target's text caret: fully transparent, since the grid shows no focus indicator. */
+  --grid-caret: #0000;
   /* The Selected cell: a two-layer inner ring (cells may not paint a background: the focus flash shows through). */
   --selected-ring: #1a5fd0;
   --selected-halo: #a9c8f5;
@@ -99,6 +101,7 @@
   --placed-digit: #7aa7f5;
   /* Kept dark enough that thin lines stay above 3:1 on it. */
   --grid-focus-flash: #253650;
+  --grid-caret: #0000;
   --selected-ring: #6fa2f7;
   --selected-halo: #34507e;
   --toast-text: #fff;
@@ -136,6 +139,25 @@ body {
   border: 0;
 }
 
+/*
+ * The hidden input that owns keyboard focus and receives pastes (import.md
+ * §2): out of sight but focusable, with no caret and no focus ring, since the
+ * grid's focus flash is the focus cue.
+ */
+.paste-target {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  caret-color: var(--grid-caret);
+  outline: none;
+}
+
 /* The app fills the window, so a press anywhere on the page reaches it. */
 .app {
   box-sizing: border-box;
@@ -155,15 +177,13 @@ body {
 }
 
 /*
- * The grid takes focus so a paste can reach it (import.md §2). It shows no
- * focus ring; instead its background flashes pale blue and fades back over
- * 1s. App.tsx alternates data-flash between a and b on each focus, so the
- * animation swaps and the browser starts it over. The cells have no
- * background of their own, so the flash shows behind every digit.
+ * The paste target input holds focus; its background cannot flash, so the
+ * board behind it does: the flash shows no focus ring on the target (its own
+ * rule sets outline: none). App.tsx alternates data-flash between a and b on
+ * each focus, so the animation swaps and the browser starts it over. The
+ * cells have no background of their own, so the flash shows behind every
+ * digit.
  */
-.grid:focus {
-  outline: none;
-}
 
 .grid[data-flash='a'] {
   animation: grid-focus-flash-a 1s ease-out;
