@@ -1,11 +1,11 @@
 ---
 id: TASK-18
 title: Import validation
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-11-01T16:25:00Z'
-updated_date: '2026-11-23T03:40:00Z'
+updated_date: '2026-11-23T03:43:00Z'
 labels:
   - import
 milestone: m-1
@@ -25,13 +25,13 @@ M1: no more importing puzzles the app cannot solve. M0 accepted any puzzle set t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Pasted text with conflicting givens is rejected with a message naming the duplicate (e.g. two 5s in row 3)
-- [ ] #2 Parsed text with no solution is rejected: This puzzle has no solution — check for a mistyped digit.
-- [ ] #3 Parsed text with more than one solution is rejected: This puzzle has more than one solution — check for a missing digit.
-- [ ] #4 Validation order per import.md §4: parse error, then conflicting givens, then no solution, then many solutions
-- [ ] #5 An accepted puzzle's solution is found at import time and stored with the puzzle as its known solution
-- [ ] #6 A rejected import leaves the current puzzle exactly as it was
-- [ ] #7 Validation lives in src/core/ with unit tests; the rejection toasts are covered by UI tests
+- [x] #1 Pasted text with conflicting givens is rejected with a message naming the duplicate (e.g. two 5s in row 3)
+- [x] #2 Parsed text with no solution is rejected: This puzzle has no solution — check for a mistyped digit.
+- [x] #3 Parsed text with more than one solution is rejected: This puzzle has more than one solution — check for a missing digit.
+- [x] #4 Validation order per import.md §4: parse error, then conflicting givens, then no solution, then many solutions
+- [x] #5 An accepted puzzle's solution is found at import time and stored with the puzzle as its known solution
+- [x] #6 A rejected import leaves the current puzzle exactly as it was
+- [x] #7 Validation lives in src/core/ with unit tests; the rejection toasts are covered by UI tests
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -62,6 +62,8 @@ Review round 1 resolutions + round 2 (code-reviewer, at 9f9745b then 0da4e61): a
 - Round-2 minors: #2 confirm-path-clear guard test and #3 fresh-10s-on-replace guard test ADDED; #4 order-sensitivity test DECLINED (rare, synthetic; 'in order' noted in the spec wording); #5 milestones wording updated ('in the same order' + accepted-import parenthetical); #6 fix/test subjects reworded; #7 comment fixed; #8 toast kind renamed 'parse-error' → 'rejection'.
 - ToastKind renamed to 'rejection' (refactor, green).
 - Final suite: 1282/1282, typecheck clean.
+
+Merged to main 2026-11-22 (ff-only): suite 1282/1282 + typecheck clean on main. AC evidence: #1 conflict message exact + toast (core + UI tests, real Firefox 'two 8s in row 1'); #2 no-solution message exact (core + UI + real Firefox); #3 many-solutions exact, incl. 81 empties (core + UI + real Firefox); #4 order pinned by core tests (parse-first, conflict-first over no-solution); #5 accepted result carries the verified solution in core + App holds it beside the puzzle (UI half not yet consumable — TASK-22 adds the consuming test); #6 rejected import leaves puzzle as-is incl. no confirmation (UI tests, three puzzle states); #7 validate/conflict in src/core with unit tests; rejection toasts covered by UI tests.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
@@ -85,3 +87,9 @@ Round 2: approve with minors; all fixed or declined with reasons. Tidy in progre
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+M1 validation: pasted puzzles are checked in import.md §4 order (parse, conflicting Givens, no Solution, more than one, then accept). Exact rejection messages; one toast set per rejection; an accepted import clears earlier rejection toasts; a repeated identical rejection replaces its set (milestones.md M0); box numbering 1-9 and the in-memory Solution documented (import.md §4). New src/core/validate.ts + conflict.ts (firstConflict reusable by TASK-20); App holds the found Solution beside the puzzle, untouched by undo/redo. Review: two rounds, approve with minors; two declines recorded (solution-UI test deferred to TASK-22; order-sensitivity toast test).
+<!-- SECTION:FINAL_SUMMARY:END -->
