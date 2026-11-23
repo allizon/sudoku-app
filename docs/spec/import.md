@@ -68,6 +68,8 @@ Every imported ◆PUZZLE is checked in this order; the first failure rejects it.
 
 - The solve runs at import time, and the import waits for it to finish. The solve finishes in under a second, so the import needs no busy state.
 - The solve uses only the ◆GIVENs. It ignores ◆PLACED DIGITs and ◆CANDIDATEs, so a wrong ◆PLACED DIGIT never changes the ◆PUZZLE's ◆SOLUTION; it stays something for feedback to flag.
+- An accepted ◆PUZZLE keeps its ◆SOLUTION in the app's state beside the ◆PUZZLE from import on; nothing recomputes it. Durable saving of the ◆PUZZLE comes with autosave.
+- Conflict messages name a box by its number: boxes are numbered 1–9 left to right, top to bottom, so the message "two 5s in box 4" is unambiguous.
 
 ## 5. Replacing the current puzzle
 
