@@ -20,6 +20,8 @@ The whole stack, end to end: a deployed board that is fully keyboard-driven, wit
     - A ◆PUZZLE of 81 empty cells does not count as loaded.
     - Each toast lasts 10 seconds, or until the player clicks anywhere on it. Escape dismisses every toast.
     - Toasts stack, each with its own 10 seconds. When there's no room for them beside the grid, they sit at the bottom of the window, below the grid, so they never cover it. There they may cover what sits under the grid (the "Paste a puzzle to start" hint, the ◆ENTRY MODE LINE) while they show; they stay clear of the color scheme toggle.
+    - An accepted import clears every toast left by earlier rejected pastes, whether the ◆PUZZLE loads at once or after the player confirms replacing the current one.
+    - A rejected paste shows its toasts as one set. When a rejected paste produces exactly the same toasts, in the same order, as the rejected paste before it (for instance, the same bad text pasted twice), its toasts replace that earlier set instead of stacking with it, each with a fresh 10 seconds. An accepted import or a cancelled replace confirmation in between does not reset which set counts, though by then its toasts are usually already gone. A rejection with different toasts stacks as above.
 
 Not in M0: anything that checks the grid or remembers history.
 
