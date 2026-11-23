@@ -12,11 +12,12 @@ import { clearCell, clearLayer } from '../core/clear';
 import { activeEntryMode, holdLetter, NONE_HELD, releaseLetter, type HeldLetters } from '../core/chord';
 import { enterDigit, INITIAL_ENTRY_MODE, nextEntryMode, type EntryMode } from '../core/entry-mode';
 import { chordLetterFromCode, digitFromCode } from '../core/keys';
-import { parsePuzzle } from '../core/parse';
 import { boxOf, createEmptyPuzzle, hasPlayerInput, isEmptyPuzzle, type Cell, type Puzzle } from '../core/puzzle';
+import type { Solution } from '../core/solve';
 import { moveSelection, type Direction, type Position } from '../core/selection';
 import { applyWithUndo, emptyHistory, redo, undo, type History } from '../core/undo';
 import type { Store } from '../core/store';
+import { validateImport } from '../core/validate';
 import { createBrowserStore } from '../storage/browser-store';
 import { useToastPlacement } from './toast-placement';
 import { Toasts, useToasts } from './Toasts';
@@ -121,9 +122,15 @@ export function App({ store: givenStore }: AppProps) {
     puzzle: createEmptyPuzzle(),
     history: emptyHistory,
   }));
-  // A parsed Puzzle waiting for the player to confirm replacing the current one.
-  const [pendingImport, setPendingImport] = useState<Puzzle | null>(null);
-  const { toasts, showToast, dismissToast, dismissAllToasts } = useToasts();
+  // The current Puzzle's Solution, found from its Givens when it was imported
+  // (import.md §4); null until a Puzzle is loaded. Undo and redo never change
+  // it. Held in memory only for now; nothing reads it until feedback
+  // (feedback.md §4, §5) is built, so only the setter is named here.
+  const [, setSolution] = useState<Solution | null>(null);
+  // An accepted import, with its Solution, waiting for the player to confirm
+  // replacing the current Puzzle.
+  const [pendingImport, setPendingImport] = useState<{ puzzle: Puzzle; solution: Solution } | null>(null);
+  const { toasts, showRejection, dismissToast, dismissAllToasts } = useToasts();
   // Exactly one cell is always selected; a Puzzle opens at row 1, column 1 (keymap.md §4).
   const [selected, setSelected] = useState<Position>({ row: 0, column: 0 });
   // The Sticky mode: fill on every start, not saved across reloads (keymap.md §2).
@@ -225,20 +232,26 @@ export function App({ store: givenStore }: AppProps) {
   function handlePaste(event: globalThis.ClipboardEvent) {
     if (document.activeElement !== pasteTargetRef.current) return;
     event.preventDefault();
-    const result = parsePuzzle(event.clipboardData?.getData('text/plain') ?? '');
+    // Parsed and validated (import.md §3, §4); every rejection is a toast.
+    // Pasting the same rejection again replaces its earlier toasts instead of
+    // stacking more (milestones.md M0).
+    const result = validateImport(event.clipboardData?.getData('text/plain') ?? '');
     if (!result.ok) {
-      for (const error of result.errors) showToast('parse-error', error.message);
+      showRejection('rejection', result.errors.map((error) => error.message));
       return;
     }
     // A newly opened Puzzle selects row 1, column 1 (keymap.md §4), starts
     // in fill mode (import.md §5), and has nothing to undo: its undo history
-    // starts empty.
+    // starts empty. An accepted import clears the toasts left by rejected
+    // pastes (milestones.md M0).
     if (empty || !hasPlayerInput(puzzle)) {
+      dismissAllToasts();
       setGame({ puzzle: result.puzzle, history: emptyHistory });
+      setSolution(result.solution);
       setSelected({ row: 0, column: 0 });
       setEntryMode(INITIAL_ENTRY_MODE);
     } else {
-      setPendingImport(result.puzzle);
+      setPendingImport({ puzzle: result.puzzle, solution: result.solution });
     }
   }
 
@@ -340,7 +353,9 @@ export function App({ store: givenStore }: AppProps) {
 
   function confirmImport() {
     if (pendingImport === null) return;
-    setGame({ puzzle: pendingImport, history: emptyHistory });
+    dismissAllToasts();
+    setGame({ puzzle: pendingImport.puzzle, history: emptyHistory });
+    setSolution(pendingImport.solution);
     setSelected({ row: 0, column: 0 });
     setEntryMode(INITIAL_ENTRY_MODE);
     setPendingImport(null);

@@ -5,21 +5,36 @@ import type { ToastPlacement } from './toast-placement';
 const TOAST_MS = 10_000;
 
 /** What a toast reports, which sets how it looks. */
-export type ToastKind = 'parse-error';
+export type ToastKind = 'rejection';
 
 type Toast = { readonly id: number; readonly kind: ToastKind; readonly message: string };
 
+/** The messages one rejected paste showed, and the ids of their toasts. */
+type Rejection = { readonly messages: readonly string[]; readonly ids: readonly number[] };
+
+function sameMessages(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((message, index) => message === b[index]);
+}
+
 /**
  * The toasts on screen, oldest first, with functions to show and dismiss
- * them. Both functions keep their identity across renders.
+ * them. All the functions keep their identity across renders.
  */
 export function useToasts() {
   const [toasts, setToasts] = useState<readonly Toast[]>([]);
   const nextId = useRef(0);
+  // The toasts the most recent rejected paste showed (milestones.md M0).
+  const lastRejection = useRef<Rejection | null>(null);
 
-  const showToast = useCallback((kind: ToastKind, message: string) => {
-    const id = nextId.current++;
-    setToasts((current) => [...current, { id, kind, message }]);
+  // Shows one toast per message of a rejected paste. When those messages are
+  // exactly the previous rejected paste's, the new toasts replace its toasts,
+  // each with a fresh 10 seconds; otherwise they stack with what is showing.
+  const showRejection = useCallback((kind: ToastKind, messages: readonly string[]) => {
+    const previous = lastRejection.current;
+    const replaced = previous !== null && sameMessages(previous.messages, messages) ? previous.ids : [];
+    const added = messages.map((message) => ({ id: nextId.current++, kind, message }));
+    lastRejection.current = { messages, ids: added.map((toast) => toast.id) };
+    setToasts((current) => [...current.filter((toast) => !replaced.includes(toast.id)), ...added]);
   }, []);
 
   const dismissToast = useCallback((id: number) => {
@@ -28,7 +43,7 @@ export function useToasts() {
 
   const dismissAllToasts = useCallback(() => setToasts([]), []);
 
-  return { toasts, showToast, dismissToast, dismissAllToasts };
+  return { toasts, showRejection, dismissToast, dismissAllToasts };
 }
 
 type ToastsProps = {
