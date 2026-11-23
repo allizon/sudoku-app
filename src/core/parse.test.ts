@@ -1,6 +1,7 @@
 // Parsing pasted text into a Puzzle (TASK-4, AC #2, #3, #4, #5, #7, #8, #12;
-// import.md §3, §6). M0 is parsing only: any text that parses becomes a Puzzle
-// as-is, with no validation (milestones.md M0).
+// import.md §3, §6). Parsing only reads the text: conflicting Givens and the
+// number of Solutions are checked afterwards by validation (import.md §4;
+// validate.test.ts).
 // A rejected parse carries every error found, in order: the wrong-count error
 // first, then the first bad character (Alix, TASK-4 step 2).
 // Uses Vitest globals so this file imports only from src/core/. Puzzle text is
@@ -98,7 +99,7 @@ describe('parsePuzzle: reading cells', () => {
     expect(givens).toHaveLength(24);
   });
 
-  it('a Puzzle whose Givens conflict still parses, since M0 does no validation', () => {
+  it('a Puzzle whose Givens conflict still parses: rejecting it is validation\'s job (import.md §4)', () => {
     const puzzle = parsed('55' + '.'.repeat(79));
     expect(puzzle.cells[0]?.[0]).toEqual({ kind: 'given', digit: 5 });
     expect(puzzle.cells[0]?.[1]).toEqual({ kind: 'given', digit: 5 });

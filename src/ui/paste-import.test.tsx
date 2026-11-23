@@ -1,5 +1,7 @@
 // Pasting a Puzzle onto the grid (TASK-4, AC #1, #4, #5, #6, #9, #10, #11, #12,
-// #13; import.md §2, §3, §6; milestones.md M0 "Paste import, parsing only").
+// #13; import.md §2, §3, §6). Since TASK-18 a paste is also validated
+// (import.md §4), so every Puzzle pasted here to load has exactly one Solution;
+// validation itself is covered in import-validation.test.tsx.
 //
 // Cmd+V on macOS and Ctrl+V elsewhere both reach the page as the browser's
 // `paste` event on the focused element, carrying the clipboard text; jsdom has
@@ -75,6 +77,13 @@ function gridText(grid: HTMLElement): string {
 /** The Puzzle text with whitespace removed and every empty-cell character as `.`. */
 const normalized = (text: string) => text.replace(/[\s,]/g, '').replace(/[0-]/g, '.');
 
+/**
+ * puzzle-1 with its Solution's 6 added as a Given at row 1, column 1: still
+ * exactly one Solution, with a Given in row 1, column 1, an empty cell beside
+ * it, and an empty cell at row 9, column 9.
+ */
+const GIVEN_6_FIRST = '6' + normalized(puzzle1).slice(1);
+
 /** Gives the grid focus, as a player tabbing or clicking onto it would. */
 function focusGrid(grid: HTMLElement) {
   grid.focus();
@@ -138,18 +147,19 @@ describe('Paste import: pasting onto an empty grid loads the Puzzle', () => {
     for (const html of grids) expect(html).toBe(grids[0]);
   });
 
-  it('a Puzzle whose Givens conflict still loads as-is, since M0 does no validation', () => {
-    const text = '55' + '.'.repeat(79);
-    const grid = renderAndPaste(text);
-    expect(gridText(grid)).toBe(text);
+  it('a Puzzle whose Givens conflict is rejected naming the duplicate, and the grid stays empty', () => {
+    const grid = renderAndPaste('55' + '.'.repeat(79));
+    expect(gridText(grid)).toBe('.'.repeat(81));
+    expect(toastTexts()).toEqual(['two 5s in row 1']);
   });
 
-  it('a Puzzle of 81 empty cells does not count as loaded, so a later paste loads normally', () => {
+  it('81 empty cells are rejected as having more than one Solution, the grid stays empty, and a later paste loads normally', () => {
     const grid = renderAndPaste('.'.repeat(81));
+    expect(toastTexts()).toEqual(['This puzzle has more than one solution — check for a missing digit.']);
+    expect(gridText(grid)).toBe('.'.repeat(81));
     focusGrid(grid);
     paste(puzzle1);
     expect(gridText(grid)).toBe(normalized(puzzle1));
-    expect(toastsOnScreen()).toHaveLength(0);
   });
 
   it('a successful paste shows no toast', () => {
@@ -171,12 +181,12 @@ describe('Paste import: pasting onto an empty grid loads the Puzzle', () => {
 
 describe('Paste import: Givens are drawn on the grid', () => {
   it('a Given shows its digit in its cell', () => {
-    const grid = renderAndPaste('7' + '.'.repeat(80));
-    expect(cellsOf(grid)[0]).toHaveTextContent(/^7$/);
+    const grid = renderAndPaste(GIVEN_6_FIRST);
+    expect(cellsOf(grid)[0]).toHaveTextContent(/^6$/);
   });
 
   it('a cell holding a Given is visibly distinct from an empty cell', () => {
-    const grid = renderAndPaste('7' + '.'.repeat(80));
+    const grid = renderAndPaste(GIVEN_6_FIRST);
     const [givenCell, emptyCell] = cellsOf(grid);
     expect(emptyCell).toHaveTextContent(/^$/);
     expect(givenCell).not.toHaveTextContent(/^$/);
@@ -450,22 +460,22 @@ describe('Paste import: Escape dismisses every toast', () => {
 
 describe('Paste import: Givens are marked for styling and for screen readers', () => {
   it('a cell holding a Given has the class given, and an empty cell does not', () => {
-    const grid = renderAndPaste('7' + '.'.repeat(80));
+    const grid = renderAndPaste(GIVEN_6_FIRST);
     const [givenCell, emptyCell] = cellsOf(grid);
     expect(givenCell).toHaveClass('given');
     expect(emptyCell).not.toHaveClass('given');
   });
 
   it('each cell is labeled with its row, column, and contents', () => {
-    const grid = renderAndPaste('7' + '.'.repeat(80));
+    const grid = renderAndPaste(GIVEN_6_FIRST);
     const cells = cellsOf(grid);
-    expect(cells[0]).toHaveAccessibleName('Row 1, column 1, given 7');
+    expect(cells[0]).toHaveAccessibleName('Row 1, column 1, given 6');
     expect(cells[1]).toHaveAccessibleName('Row 1, column 2, empty');
     expect(cells[80]).toHaveAccessibleName('Row 9, column 9, empty');
   });
 
   it('a Given is read-only, and an empty cell is not', () => {
-    const grid = renderAndPaste('7' + '.'.repeat(80));
+    const grid = renderAndPaste(GIVEN_6_FIRST);
     const [givenCell, emptyCell] = cellsOf(grid);
     expect(givenCell).toHaveAttribute('aria-readonly', 'true');
     expect(emptyCell).not.toHaveAttribute('aria-readonly');
@@ -550,10 +560,10 @@ describe('Paste import: the grid flashes when it takes focus', () => {
   });
 
   it('the flash leaves the Givens on screen', () => {
-    const grid = renderAndPaste('7' + '.'.repeat(80));
+    const grid = renderAndPaste(GIVEN_6_FIRST);
     fireEvent.focus(grid);
     expect(boardOf(grid)).toHaveAttribute('data-flash');
-    expect(cellsOf(grid)[0]).toHaveTextContent(/^7$/);
+    expect(cellsOf(grid)[0]).toHaveTextContent(/^6$/);
     // The flash is the grid's background, so nothing above it may paint one.
     for (const { selector, body } of cssRules()) {
       if (/\.(row|cell|given)\b/.test(selector)) expect(body, selector).not.toMatch(/\bbackground(-color)?\s*:/);
